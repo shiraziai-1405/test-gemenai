@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gemini Free Models & Quota</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#101522;color:#eaf0ff;font:14px Tahoma,Arial}
+main{max-width:850px;margin:auto}.card{background:#1b2638;border:1px solid #2c3b53;border-radius:14px;padding:16px;margin:12px 0}
+h2{font-size:20px;margin:4px 0 14px}h3{font-size:15px;margin:0 0 12px}
+input,button{font:inherit;border-radius:9px;padding:12px;border:1px solid #3b4b65;background:#0e1726;color:white}
+input{width:100%;margin:6px 0}button{background:#3978e8;border:0;cursor:pointer;width:100%;margin-top:8px}
+.small{color:#aab8cf;font-size:12px;line-height:1.9}.status{white-space:pre-wrap;line-height:1.8;margin-top:10px}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:right;padding:10px 7px;border-bottom:1px solid #344258;vertical-align:top}th{color:#9fc2ff}
+a{color:#8bb8ff}.tag{display:inline-block;padding:4px 8px;border-radius:20px;background:#164b3d;color:#9df2c9;font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grid input{margin:0}
+@media(max-width:600px){.grid{grid-template-columns:1fr}table{font-size:12px}}
+</style>
+</head>
+<body><main>
+<div class="card">
+<h2>تست مدل‌های رایگان Gemini</h2>
+<p class="small">کلید Gemini API را وارد کن. صفحه فهرست مدل‌های قابل دسترس را از API می‌گیرد و فقط شناسه‌های شناخته‌شده در فهرست رایگان را نمایش می‌دهد.</p>
+<input id="key" type="password" autocomplete="off" placeholder="Gemini API Key">
+<button onclick="loadModels()">دریافت مدل‌های رایگان</button>
+<div id="status" class="status">آماده اتصال</div>
+</div>
+
+<div class="card">
+<h3>سهمیه، ظرفیت و مصرف پروژه</h3>
+<p class="small">
+API عمومی Gemini مقدار سهمیه و مصرف لحظه‌ای پروژه (RPM، TPM و RPD) را برنمی‌گرداند؛ این اعداد باید از داشبورد رسمی خوانده شوند. مقادیر زیر را می‌توانی از داشبورد وارد کنی تا درصد مصرف محاسبه شود.
+</p>
+<p><a target="_blank" rel="noopener" href="https://aistudio.google.com/rate-limit">بازکردن Rate limits</a> ·
+<a target="_blank" rel="noopener" href="https://aistudio.google.com/usage">بازکردن Usage</a></p>
+<div class="small">برای هر مدل، اعداد مجاز و مصرف فعلی را وارد کن:</div>
+<div class="grid">
+<input id="rpmL" type="number" min="0" placeholder="حد RPM">
+<input id="rpmU" type="number" min="0" placeholder="مصرف RPM">
+<input id="tpmL" type="number" min="0" placeholder="حد TPM">
+<input id="tpmU" type="number" min="0" placeholder="مصرف TPM">
+<input id="rpdL" type="number" min="0" placeholder="حد RPD">
+<input id="rpdU" type="number" min="0" placeholder="مصرف RPD">
+</div>
+<button onclick="calc()">محاسبه درصد مصرف</button>
+<div id="quota" class="status">هنوز عددی وارد نشده است.</div>
+</div>
+
+<div class="card">
+<h3>مدل‌های رایگان قابل دسترس</h3>
+<div id="models" class="small">پس از وارد کردن کلید، فهرست اینجا نمایش داده می‌شود.</div>
+</div>
+<div class="small">نکته امنیتی: کلید در این صفحه فقط در مرورگر استفاده می‌شود. فایل را روی سایت عمومی قرار نده و کلید را برای دیگران ارسال نکن.</div>
+</main>
+<script>
+const FREE_IDS = [
+ "gemini-4-hydrogen","gemini-helium",
+ "gemini-3.8-flash","gemini-3.6-flash",
+ "gemini-3.5-flash-lite","gemini-3.1-flash-lite",
+ "gemini-3-flash-preview","gemini-2.5-flash-lite",
+ "gemma-4-31b-it","gemma-4-26b-a4b-it"
+];
+async function loadModels(){
+ const key=document.getElementById('key').value.trim(), status=document.getElementById('status'), box=document.getElementById('models');
+ if(!key){status.textContent='ابتدا API Key را وارد کن.';return;}
+ status.textContent='در حال دریافت فهرست مدل‌ها...';box.textContent='';
+ try{
+  let all=[], token='';
+  do{
+   const url=new URL('https://generativelanguage.googleapis.com/v1beta/models');
+   url.searchParams.set('pageSize','100');
+   if(token)url.searchParams.set('pageToken',token);
+   const r=await fetch(url,{headers:{'x-goog-api-key':key}});
+   const d=await r.json();
+   if(!r.ok)throw Error(d.error?.message||('HTTP '+r.status));
+   all=all.concat(d.models||[]);token=d.nextPageToken||'';
+  }while(token);
+  const usable=all.filter(m=>{
+   const id=(m.name||'').replace(/^models\//,'');
+   return FREE_IDS.includes(id) && (m.supportedGenerationMethods||[]).includes('generateContent');
+  });
+  status.textContent=`اتصال موفق؛ ${all.length} مدل در کاتالوگ دریافت شد؛ ${usable.length} مدل رایگانِ شناخته‌شده با قابلیت generateContent در فهرست API تو پیدا شد.`;
+  if(!usable.length){box.textContent='مدل رایگان شناخته‌شده‌ای در فهرست این کلید پیدا نشد. ممکن است فهرست رایگان تغییر کرده باشد یا دسترسی پروژه محدود باشد.';return;}
+  const t=document.createElement('table');
+  t.innerHTML='<thead><tr><th>نام مدل</th><th>شناسه</th><th>ورودی/خروجی</th><th>سهمیه و مصرف</th></tr></thead>';
+  const tb=document.createElement('tbody');
+  usable.forEach(m=>{
+   const tr=document.createElement('tr');
+   const name=document.createElement('td');name.textContent=m.displayName||m.name;
+   const id=document.createElement('td');id.textContent=(m.name||'').replace(/^models\//,'');
+   const io=document.createElement('td');io.textContent=`${m.inputTokenLimit||'—'} / ${m.outputTokenLimit||'—'} توکن`;
+   const q=document.createElement('td');q.innerHTML='<span class="tag">رایگان طبق فهرست ثابت</span><br><span class="small">عدد دقیق در داشبورد</span>';
+   tr.append(name,id,io,q);tb.appendChild(tr);
+  });
+  t.appendChild(tb);box.appendChild(t);
+ }catch(e){status.textContent='خطا در دریافت مدل‌ها: '+e.message+'\\nاگر صفحه را با file:// باز کرده‌ای و خطای CORS دیدی، آن را روی یک هاست HTTPS اجرا کن.';}
+}
+function calc(){
+ const pairs=[['RPM','rpmU','rpmL'],['TPM','tpmU','tpmL'],['RPD','rpdU','rpdL']];
+ let lines=[];
+ for(const [label,u,l] of pairs){
+  const limit=Number(document.getElementById(l).value), used=Number(document.getElementById(u).value);
+  if(document.getElementById(l).value===''||document.getElementById(u).value===''){lines.push(label+': عدد کامل وارد نشده');continue;}
+  lines.push(`${label}: ${used.toLocaleString()} از ${limit.toLocaleString()} — ${limit>0?(used/limit*100).toFixed(1)+'%':'حد صفر یا نامشخص'}`);
+ }
+ document.getElementById('quota').textContent=lines.join('\\n');
+}
+</script>
+</body></html>
