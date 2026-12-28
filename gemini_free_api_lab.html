@@ -10,7 +10,7 @@
 <section class="card"><h1>Gemini Free API Lab</h1><div class="muted">فهرست مدل‌های Free Tier، تست واقعی چت و ثبت مصرف توکن. کلید فقط در حافظه صفحه است و ذخیره نمی‌شود.</div>
 <input id="apiKey" type="password" autocomplete="off" placeholder="Gemini API Key">
 <div class="row"><button id="loadBtn" onclick="loadModels()">دریافت مدل‌ها و ظرفیت</button><button onclick="clearKey()">پاک‌کردن کلید</button></div><div id="mainStatus" class="status">کلید را وارد کن و دریافت مدل‌ها را بزن.</div></section>
-<section class="card"><h2>مدل‌های رایگان قابل تست</h2><div class="muted">شناسه‌های زیر از جدول قیمت‌گذاری رسمی Free Tier انتخاب شده‌اند؛ سپس با فهرست مدل‌های قابل دسترس API تطبیق داده می‌شوند. در صورت CORS از فهرست جایگزین استفاده می‌شود.</div>
+<section class="card"><h2>مدل‌های قابل تست</h2><div class="muted">فهرست به‌صورت زنده از API دریافت می‌شود و فقط مدل‌هایی با قابلیت generateContent نمایش داده می‌شوند. در صورت شکست شبکه، شناسه‌های متداول جایگزین پیشنهاد می‌شوند.</div>
 <div class="row"><select id="modelSelect"><option value="">ابتدا مدل‌ها را دریافت کن</option></select><button onclick="testSelected()">تست اتصال مدل انتخابی</button></div><div id="modelInfo" class="muted">ظرفیت مدل پس از دریافت فهرست نمایش داده می‌شود.</div><div id="modelTable"></div></section>
 <section class="card"><h2>چت آزمایشی</h2><div id="chat"><div class="muted">یک مدل انتخاب کن و پیام بفرست.</div></div><textarea id="prompt" rows="3" placeholder="پیام خود را بنویس..."></textarea><button id="sendBtn" onclick="sendChat()">ارسال پیام به مدل انتخابی</button></section>
 <section class="card"><h2>مصرف ثبت‌شده در همین صفحه</h2><div class="metrics"><div class="metric"><span>درخواست موفق</span><b id="reqCount">0</b></div><div class="metric"><span>توکن ورودی</span><b id="inTokens">0</b></div><div class="metric"><span>توکن خروجی</span><b id="outTokens">0</b></div><div class="metric"><span>مجموع توکن</span><b id="totalTokens">0</b></div></div><div id="lastUsage" class="status muted">هنوز درخواستی ارسال نشده است.</div><button onclick="resetStats()">پاک‌کردن آمار محلی</button></section>
@@ -20,27 +20,28 @@
 <script>
 'use strict';
 const API='https://generativelanguage.googleapis.com/v1beta';
-const FREE_IDS=['gemini-3.8-flash','gemini-3.1-flash-lite','gemini-3-flash-preview'];
+const FALLBACK_IDS=['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash'];
 let models=[],stats={requests:0,input:0,output:0,total:0};
 const $=id=>document.getElementById(id),key=()=>$('apiKey').value.trim(),fmt=n=>(Number(n)||0).toLocaleString('en-US');
+const modelId=m=>(m.name||'').replace(/^models\//,'');
 function clearKey(){$('apiKey').value='';$('mainStatus').textContent='کلید پاک شد.'}
 function setBusy(v){$('loadBtn').disabled=v;$('sendBtn').disabled=v}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function addMsg(s,k){let d=document.createElement('div');d.className='msg '+k;d.textContent=s;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight}
-async function req(url,opt={}){return fetch(url,{...opt,headers:{...(opt.headers||{}),'x-goog-api-key':key()}})}
+async function req(url,opt={}){let u=url instanceof URL?url:new URL(url);u.searchParams.set('key',key());return fetch(u,{...opt,headers:{...(opt.headers||{}),'x-goog-api-key':key()}})}
 async function loadModels(){
  if(!key()){$('mainStatus').textContent='ابتدا API Key را وارد کن.';return}
  setBusy(true);$('mainStatus').textContent='در حال دریافت فهرست رسمی مدل‌ها...';
- try{let all=[],page='';do{let u=new URL(API+'/models');u.searchParams.set('pageSize','100');if(page)u.searchParams.set('pageToken',page);let r=await req(u);let d=await r.json();if(!r.ok)throw Error(d.error?.message||'HTTP '+r.status);all.push(...(d.models||[]));page=d.nextPageToken||''}while(page);
- let map=new Map(all.map(m=>[m.name.replace(/^models\\//,''),m]));
- models=FREE_IDS.filter(id=>map.has(id)&&(map.get(id).supportedGenerationMethods||[]).includes('generateContent')).map(id=>map.get(id));
- $('mainStatus').innerHTML=`<span class="good">اتصال موفق.</span> ${all.length} مدل از API دریافت شد؛ ${models.length} مدل رایگان شناخته‌شده در فهرست موجود است.`;render();
- }catch(e){models=FREE_IDS.map(id=>({name:'models/'+id,displayName:id,description:'Free Tier طبق جدول قیمت رسمی؛ اطلاعات ظرفیت از API دریافت نشده',supportedGenerationMethods:['generateContent'],fallback:true}));$('mainStatus').innerHTML=`<span class="bad">دریافت فهرست API ناموفق:</span> ${esc(e.message)}<br>از فهرست جایگزین استفاده می‌شود؛ تست چت مستقیم در دسترس است.`;render()}
+ try{let all=[],page='';do{let u=new URL(API+'/models');u.searchParams.set('pageSize','100');if(page)u.searchParams.set('pageToken',page);let r=await req(u);let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error?.message||'HTTP '+r.status);all.push(...(d.models||[]));page=d.nextPageToken||''}while(page);
+ models=all.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent'))
+  .sort((a,b)=>modelId(a).localeCompare(modelId(b)));
+ $('mainStatus').innerHTML=`<span class="good">اتصال موفق.</span> ${all.length} مدل از API دریافت شد؛ ${models.length} مدل قابلیت generateContent دارد.`;render();
+ }catch(e){models=FALLBACK_IDS.map(id=>({name:'models/'+id,displayName:id,description:'فهرست API دریافت نشد؛ این مدل جایگزین قابل تست است.',supportedGenerationMethods:['generateContent'],fallback:true}));$('mainStatus').innerHTML=`<span class="bad">دریافت فهرست API ناموفق:</span> ${esc(e.message)}<br>از فهرست جایگزین استفاده می‌شود؛ تست چت را امتحان کن.`;render()}
  finally{setBusy(false)}
 }
-function render(){let s=$('modelSelect');s.innerHTML='';models.forEach(m=>{let o=document.createElement('option');o.value=m.name.replace(/^models\\//,'');o.textContent=(m.displayName||m.name)+(m.fallback?' (fallback)':'');s.appendChild(o)});$('modelTable').innerHTML=models.length?`<table><thead><tr><th>مدل</th><th>شناسه</th><th>حد ورودی</th><th>حد خروجی</th><th>منبع</th></tr></thead><tbody>${models.map(m=>`<tr><td>${esc(m.displayName||m.name)}</td><td dir="ltr">${esc(m.name.replace(/^models\\//,''))}</td><td>${m.inputTokenLimit?fmt(m.inputTokenLimit):'نامشخص'}</td><td>${m.outputTokenLimit?fmt(m.outputTokenLimit):'نامشخص'}</td><td>${m.fallback?'فهرست جایگزین':'API'}</td></tr>`).join('')}</tbody></table>`:'مدل رایگان شناخته‌شده‌ای پیدا نشد.';showInfo()}
+function render(){let s=$('modelSelect');s.innerHTML='';models.forEach(m=>{let o=document.createElement('option');o.value=modelId(m);o.textContent=(m.displayName||modelId(m))+(m.fallback?' (fallback)':'');s.appendChild(o)});$('modelTable').innerHTML=models.length?`<table><thead><tr><th>مدل</th><th>شناسه</th><th>حد ورودی</th><th>حد خروجی</th><th>منبع</th></tr></thead><tbody>${models.map(m=>`<tr><td>${esc(m.displayName||modelId(m))}</td><td dir="ltr">${esc(modelId(m))}</td><td>${m.inputTokenLimit?fmt(m.inputTokenLimit):'نامشخص'}</td><td>${m.outputTokenLimit?fmt(m.outputTokenLimit):'نامشخص'}</td><td>${m.fallback?'فهرست جایگزین':'API'}</td></tr>`).join('')}</tbody></table>`:'مدلی با قابلیت generateContent پیدا نشد.';showInfo()}
 function selected(){return $('modelSelect').value}
-function showInfo(){let m=models.find(x=>x.name.replace(/^models\\//,'')===selected());$('modelInfo').textContent=m?`${m.description||''}\\nحد ورودی: ${m.inputTokenLimit?fmt(m.inputTokenLimit)+' توکن':'نامشخص'} | حداکثر خروجی: ${m.outputTokenLimit?fmt(m.outputTokenLimit)+' توکن':'نامشخص'}\\nFree Tier طبق جدول رسمی؛ سهمیه واقعی پروژه در داشبورد.`:'مدلی انتخاب نشده.'}
+function showInfo(){let m=models.find(x=>modelId(x)===selected());$('modelInfo').textContent=m?`${m.description||''}\\nحد ورودی: ${m.inputTokenLimit?fmt(m.inputTokenLimit)+' توکن':'نامشخص'} | حداکثر خروجی: ${m.outputTokenLimit?fmt(m.outputTokenLimit)+' توکن':'نامشخص'}\\nسهمیه واقعی پروژه در داشبورد Google نمایش داده می‌شود.`:'مدلی انتخاب نشده.'}
 $('modelSelect').addEventListener('change',showInfo);
 async function generate(model,prompt,history=[]){let r=await req(`${API}/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[...history,{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:.4,maxOutputTokens:512}})});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Object.assign(Error(d.error?.message||'HTTP '+r.status),{status:r.status,detail:d});let text=(d.candidates||[]).flatMap(c=>c.content?.parts||[]).map(p=>p.text||'').join('');let u=d.usageMetadata||{};stats.requests++;stats.input+=u.promptTokenCount||0;stats.output+=u.candidatesTokenCount||0;stats.total+=u.totalTokenCount||0;updateStats(model,u);return{text:text||'(پاسخ متنی ندارد)',usage:u}}
 function updateStats(model,u){$('reqCount').textContent=fmt(stats.requests);$('inTokens').textContent=fmt(stats.input);$('outTokens').textContent=fmt(stats.output);$('totalTokens').textContent=fmt(stats.total);$('lastUsage').textContent=`آخرین مدل: ${model}\\nورودی: ${fmt(u.promptTokenCount)} | خروجی: ${fmt(u.candidatesTokenCount)} | مجموع: ${fmt(u.totalTokenCount)} توکن`}

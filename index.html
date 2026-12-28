@@ -19,10 +19,10 @@ a{color:#8bb8ff}.tag{display:inline-block;padding:4px 8px;border-radius:20px;bac
 </head>
 <body><main>
 <div class="card">
-<h2>تست مدل‌های رایگان Gemini</h2>
-<p class="small">کلید Gemini API را وارد کن. صفحه فهرست مدل‌های قابل دسترس را از API می‌گیرد و فقط شناسه‌های شناخته‌شده در فهرست رایگان را نمایش می‌دهد.</p>
+<h2>تست مدل‌های Gemini</h2>
+<p class="small">کلید Gemini API را وارد کن. صفحه فهرست مدل‌هایی را که حساب شما می‌تواند اجرا کند از API دریافت می‌کند.</p>
 <input id="key" type="password" autocomplete="off" placeholder="Gemini API Key">
-<button onclick="loadModels()">دریافت مدل‌های رایگان</button>
+<button onclick="loadModels()">دریافت مدل‌های قابل دسترس</button>
 <div id="status" class="status">آماده اتصال</div>
 </div>
 
@@ -53,13 +53,6 @@ API عمومی Gemini مقدار سهمیه و مصرف لحظه‌ای پروژ
 <div class="small">نکته امنیتی: کلید در این صفحه فقط در مرورگر استفاده می‌شود. فایل را روی سایت عمومی قرار نده و کلید را برای دیگران ارسال نکن.</div>
 </main>
 <script>
-const FREE_IDS = [
- "gemini-4-hydrogen","gemini-helium",
- "gemini-3.8-flash","gemini-3.6-flash",
- "gemini-3.5-flash-lite","gemini-3.1-flash-lite",
- "gemini-3-flash-preview","gemini-2.5-flash-lite",
- "gemma-4-31b-it","gemma-4-26b-a4b-it"
-];
 async function loadModels(){
  const key=document.getElementById('key').value.trim(), status=document.getElementById('status'), box=document.getElementById('models');
  if(!key){status.textContent='ابتدا API Key را وارد کن.';return;}
@@ -70,17 +63,16 @@ async function loadModels(){
    const url=new URL('https://generativelanguage.googleapis.com/v1beta/models');
    url.searchParams.set('pageSize','100');
    if(token)url.searchParams.set('pageToken',token);
+   url.searchParams.set('key',key);
    const r=await fetch(url,{headers:{'x-goog-api-key':key}});
-   const d=await r.json();
+   const d=await r.json().catch(()=>({}));
    if(!r.ok)throw Error(d.error?.message||('HTTP '+r.status));
    all=all.concat(d.models||[]);token=d.nextPageToken||'';
   }while(token);
-  const usable=all.filter(m=>{
-   const id=(m.name||'').replace(/^models\//,'');
-   return FREE_IDS.includes(id) && (m.supportedGenerationMethods||[]).includes('generateContent');
-  });
-  status.textContent=`اتصال موفق؛ ${all.length} مدل در کاتالوگ دریافت شد؛ ${usable.length} مدل رایگانِ شناخته‌شده با قابلیت generateContent در فهرست API تو پیدا شد.`;
-  if(!usable.length){box.textContent='مدل رایگان شناخته‌شده‌ای در فهرست این کلید پیدا نشد. ممکن است فهرست رایگان تغییر کرده باشد یا دسترسی پروژه محدود باشد.';return;}
+  const usable=all.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent'))
+   .sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  status.textContent=`اتصال موفق؛ ${all.length} مدل در کاتالوگ دریافت شد؛ ${usable.length} مدل قابلیت generateContent دارد.`;
+  if(!usable.length){box.textContent='مدلی با قابلیت generateContent در فهرست این کلید پیدا نشد.';return;}
   const t=document.createElement('table');
   t.innerHTML='<thead><tr><th>نام مدل</th><th>شناسه</th><th>ورودی/خروجی</th><th>سهمیه و مصرف</th></tr></thead>';
   const tb=document.createElement('tbody');
@@ -89,7 +81,7 @@ async function loadModels(){
    const name=document.createElement('td');name.textContent=m.displayName||m.name;
    const id=document.createElement('td');id.textContent=(m.name||'').replace(/^models\//,'');
    const io=document.createElement('td');io.textContent=`${m.inputTokenLimit||'—'} / ${m.outputTokenLimit||'—'} توکن`;
-   const q=document.createElement('td');q.innerHTML='<span class="tag">رایگان طبق فهرست ثابت</span><br><span class="small">عدد دقیق در داشبورد</span>';
+   const q=document.createElement('td');q.innerHTML='<span class="tag">قابل اتصال با کلید فعلی</span><br><span class="small">سهمیه دقیق در داشبورد</span>';
    tr.append(name,id,io,q);tb.appendChild(tr);
   });
   t.appendChild(tb);box.appendChild(t);
