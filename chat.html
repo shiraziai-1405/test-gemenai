@@ -2,722 +2,767 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#ff6b1a">
-<title>Gemini Chat · Worker</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gemini Free API Lab · Worker</title>
 <style>
 :root{
-  --orange:#ff6b1a; --orange-dark:#d94e00; --orange-light:#fff4eb; --orange-soft:#ffeedd;
-  --white:#ffffff; --gray-100:#f7f7f7; --gray-200:#e8e8e8; --gray-300:#d0d0d0;
-  --gray-500:#777; --gray-700:#333; --gray-900:#111;
-  --red:#dc2626; --red-bg:#fef2f2; --green:#16a34a; --green-bg:#f0fdf4;
+  --orange:#ff6b1a; --orange-dark:#d94e00; --orange-soft:#fff1e6; --orange-border:#ffd2b3;
+  --bg:#fff8f3; --card:#ffffff; --text:#1f2937; --muted:#6b7280; --border:#e5e7eb;
+  --red:#dc2626; --red-bg:#fef2f2; --green:#15803d; --green-bg:#f0fdf4; --warn-bg:#fffbeb; --warn:#b45309;
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Tahoma,sans-serif;background:var(--orange-light);color:var(--gray-900);font-size:15px;direction:rtl;-webkit-font-smoothing:antialiased}
-
-/* Header */
-.header{position:fixed;top:0;left:0;right:0;height:56px;background:linear-gradient(135deg,var(--orange),var(--orange-dark));color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;z-index:100;box-shadow:0 2px 12px rgba(255,107,26,.3)}
-.brand{font-weight:bold;font-size:18px;letter-spacing:.5px}
-.header-actions{display:flex;gap:4px}
-.icon-btn{background:rgba(255,255,255,.2);border:none;color:#fff;width:36px;height:36px;border-radius:8px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s}
-.icon-btn:hover,.icon-btn:active{background:rgba(255,255,255,.35)}
-
-/* Chat */
-.chat{padding:68px 12px 90px;min-height:100vh;display:flex;flex-direction:column;gap:12px}
-.empty-state{text-align:center;padding:60px 20px;color:var(--gray-500)}
-.empty-icon{font-size:48px;color:var(--orange);margin-bottom:12px}
-.empty-title{font-size:18px;font-weight:bold;color:var(--gray-700);margin-bottom:6px}
-.empty-sub{font-size:13px}
-
-.message{max-width:85%;border-radius:16px;padding:10px 14px;position:relative;animation:slideIn .2s ease-out;word-wrap:break-word}
-@keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-.message.user{align-self:flex-start;background:var(--orange);color:#fff;border-bottom-left-radius:4px}
-.message.bot{align-self:flex-end;background:#fff;color:var(--gray-900);border:1px solid var(--gray-200);border-bottom-right-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
-.message.error{align-self:flex-end;background:var(--red-bg);color:var(--red);border:1px solid var(--red)}
-.message.loading{align-self:flex-end}
-.msg-text{line-height:1.7;white-space:pre-wrap}
-.message-attachments{margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
-.msg-image{max-width:100%;max-height:300px;border-radius:10px;display:block}
-.msg-file{padding:6px 10px;background:rgba(0,0,0,.1);border-radius:6px;font-size:13px}
-.message-meta{display:flex;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid var(--gray-200);font-size:11px;color:var(--gray-500);flex-wrap:wrap}
-.message-actions{display:flex;gap:4px;margin-top:6px;justify-content:flex-end}
-.msg-action-btn{background:transparent;border:none;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;opacity:.7;transition:opacity .2s,background .2s}
-.msg-action-btn:hover{opacity:1;background:rgba(0,0,0,.05)}
-.message.user .msg-action-btn{color:#fff}
-.message.user .msg-action-btn:hover{background:rgba(255,255,255,.2)}
-.error-detail{margin-top:8px;font-family:monospace;font-size:11px;background:rgba(0,0,0,.05);padding:8px;border-radius:6px;direction:ltr;text-align:left;overflow-x:auto;max-height:200px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
-.error-hint{margin-top:8px;padding:8px;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;font-size:12px;color:#9a3412;line-height:1.6}
-
-.typing{display:flex;gap:4px;padding:4px 0}
-.typing span{width:8px;height:8px;border-radius:50%;background:var(--orange);animation:typing 1.4s infinite ease-in-out}
-.typing span:nth-child(1){animation-delay:0s}
-.typing span:nth-child(2){animation-delay:.2s}
-.typing span:nth-child(3){animation-delay:.4s}
-@keyframes typing{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-8px);opacity:1}}
-
-/* Attachments */
-.attachments-bar{position:fixed;bottom:60px;left:0;right:0;padding:8px 12px;background:#fff;border-top:1px solid var(--gray-200);display:flex;gap:8px;overflow-x:auto;z-index:90}
-.attachment-item{position:relative;width:60px;height:60px;border-radius:10px;overflow:hidden;border:2px solid var(--orange);flex-shrink:0;background:var(--orange-light)}
-.attachment-item img{width:100%;height:100%;object-fit:cover}
-.attachment-item.file{width:auto;height:auto;padding:6px 30px 6px 10px;display:flex;align-items:center;font-size:12px}
-.file-name{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
-.file-size{color:var(--gray-500);font-size:11px}
-.remove-att{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;border:none;cursor:pointer;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
-
-/* Composer */
-.composer{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--gray-200);padding:8px 10px;display:flex;gap:6px;align-items:flex-end;z-index:95;box-shadow:0 -2px 10px rgba(0,0,0,.05)}
-.composer .icon-btn{background:var(--orange-light);color:var(--orange);width:40px;height:40px;border-radius:50%;flex-shrink:0}
-.composer .icon-btn:hover{background:var(--orange-soft)}
-#messageInput{flex:1;border:1px solid var(--gray-200);border-radius:20px;padding:10px 14px;font-family:inherit;font-size:15px;resize:none;max-height:120px;min-height:40px;outline:none;transition:border-color .2s;background:var(--gray-100)}
-#messageInput:focus{border-color:var(--orange);background:#fff}
-.send-btn{background:var(--orange);color:#fff;border:none;width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .2s,transform .1s}
-.send-btn:hover{background:var(--orange-dark)}
-.send-btn:active{transform:scale(.95)}
-.send-btn:disabled{opacity:.5;cursor:not-allowed}
-
-/* Panels */
-.panel{position:fixed;top:56px;left:0;right:0;bottom:0;background:#fff;z-index:200;transform:translateX(100%);transition:transform .3s ease;display:flex;flex-direction:column;box-shadow:-4px 0 20px rgba(0,0,0,.1)}
-.panel.open{transform:translateX(0)}
-.panel-header{padding:12px 16px;background:var(--orange);color:#fff;display:flex;justify-content:space-between;align-items:center;font-weight:bold;font-size:16px;flex-shrink:0}
-.panel-actions{display:flex;gap:4px}
-.close-btn{background:rgba(255,255,255,.2);border:none;color:#fff;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:20px;line-height:1;padding:0}
-.close-btn:hover{background:rgba(255,255,255,.3)}
-.panel-body{padding:16px;overflow-y:auto;flex:1}
-.panel-body label{display:block;font-size:13px;color:var(--gray-700);margin:12px 0 6px;font-weight:500}
-.panel-body label:first-child{margin-top:0}
-.panel-body input,.panel-body select{width:100%;padding:10px 12px;border:1px solid var(--gray-300);border-radius:10px;font-family:inherit;font-size:14px;background:#fff;color:var(--gray-900);outline:none;transition:border-color .2s}
-.panel-body input:focus,.panel-body select:focus{border-color:var(--orange);box-shadow:0 0 0 3px var(--orange-soft)}
-.checkbox-row{display:flex;align-items:center;gap:8px;margin:10px 0}
-.checkbox-row input{width:auto;margin:0}
-.checkbox-row label{margin:0;font-size:13px;cursor:pointer}
-.btn-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.btn-row button{flex:1;min-width:120px;padding:11px 14px;border:none;border-radius:10px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;transition:background .2s}
-.btn-row button.primary{background:var(--orange);color:#fff}
-.btn-row button.primary:hover{background:var(--orange-dark)}
-.btn-row button.primary:disabled{opacity:.5;cursor:not-allowed}
-.btn-row button.secondary{background:var(--orange-light);color:var(--orange-dark)}
-.btn-row button.secondary:hover{background:var(--orange-soft)}
-.btn-row button.secondary:disabled{opacity:.5;cursor:not-allowed}
-.status{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.6;word-wrap:break-word}
-.status.loading{background:var(--orange-light);color:var(--orange-dark)}
-.status.success{background:var(--green-bg);color:var(--green)}
-.status.error{background:var(--red-bg);color:var(--red)}
-
-/* Stats */
-.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
-.stat{background:var(--orange-light);border:1px solid var(--orange-soft);border-radius:10px;padding:10px 6px;text-align:center}
-.stat-label{font-size:11px;color:var(--gray-500)}
-.stat-value{font-size:18px;font-weight:bold;color:var(--orange-dark);direction:ltr;margin-top:4px}
-
-/* Logs */
-.tabs{display:flex;background:var(--gray-100);border-bottom:1px solid var(--gray-200);flex-shrink:0}
-.tab{flex:1;padding:12px;background:transparent;border:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:500;color:var(--gray-500);border-bottom:3px solid transparent;transition:all .2s}
-.tab.active{color:var(--orange-dark);border-bottom-color:var(--orange);background:#fff}
-.log-view{padding:12px 0}
-.log-empty{text-align:center;padding:40px 20px;color:var(--gray-500);font-size:13px}
-.log-entry{background:var(--gray-100);border-radius:10px;padding:10px 12px;margin-bottom:10px;border-left:3px solid var(--gray-300);font-size:13px}
-.log-entry.log-success{border-left-color:var(--green)}
-.log-entry.log-error{border-left-color:var(--red);background:var(--red-bg)}
-.log-entry.log-warn{border-left-color:#d97706;background:#fffbeb}
-.log-entry.log-pending{border-left-color:var(--gray-500)}
-.log-header{display:flex;gap:8px;margin-bottom:8px;font-size:12px;flex-wrap:wrap}
-.log-time{color:var(--gray-500);font-family:monospace}
-.log-status{font-weight:bold;color:var(--gray-700);font-family:monospace}
-.log-duration{color:var(--orange-dark);font-family:monospace}
-.log-row{display:flex;gap:8px;margin:4px 0;font-size:12px}
-.log-label{color:var(--gray-500);flex-shrink:0;min-width:60px}
-.log-value{color:var(--gray-900);word-break:break-all;flex:1}
-.log-details{margin-top:6px;font-size:12px}
-.log-details summary{cursor:pointer;color:var(--orange-dark);padding:4px 0;user-select:none}
-.log-details pre{background:#fff;border:1px solid var(--gray-200);border-radius:6px;padding:8px;font-family:monospace;font-size:11px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;margin:6px 0 0;max-height:200px;overflow-y:auto}
-.log-error-msg{color:var(--red);background:rgba(220,38,38,.1);padding:6px 8px;border-radius:6px;margin-top:6px;font-size:12px;word-break:break-word}
-
-/* Toast */
-.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--gray-900);color:#fff;padding:10px 20px;border-radius:20px;font-size:13px;z-index:300;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
-@media(max-width:480px){
-  .message{max-width:90%}
-  .stats-grid{grid-template-columns:repeat(2,1fr)}
+body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:14px Tahoma,Arial,sans-serif;line-height:1.7}
+main{max-width:950px;margin:auto}
+.card{background:var(--card);border:1px solid var(--orange-border);border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 2px 10px rgba(255,107,26,.06)}
+h1{font-size:20px;margin:0 0 6px;color:var(--orange-dark)}
+h2{font-size:16px;margin:0 0 10px;color:var(--orange-dark)}
+.muted{color:var(--muted);font-size:12px;line-height:1.9}
+input,select,button,textarea{font:inherit;border:1px solid #f0c9a8;border-radius:10px;padding:11px;background:#fff;color:var(--text);width:100%;margin:5px 0;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--orange);box-shadow:0 0 0 3px var(--orange-soft)}
+button{background:var(--orange);border:0;font-weight:bold;cursor:pointer;color:#fff;transition:background .2s}
+button:hover{background:var(--orange-dark)}
+button.sec{background:var(--orange-soft);color:var(--orange-dark);border:1px solid var(--orange-border)}
+button.sec:hover{background:#ffe4d1}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1.3fr 1fr auto;gap:8px;align-items:center}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.metric{background:var(--orange-soft);border:1px solid var(--orange-border);border-radius:10px;padding:10px;text-align:center}
+.metric b{display:block;font-size:19px;margin-top:4px;direction:ltr;color:var(--orange-dark)}
+.metric span{color:var(--muted);font-size:11px}
+.status{white-space:pre-wrap;line-height:1.8;margin-top:8px;font-size:13px}
+.good{color:var(--green)}
+.bad{color:var(--red)}
+.warn{background:var(--warn-bg);color:var(--warn);padding:10px;border-radius:9px;line-height:1.8;border:1px solid #fde68a}
+.table-wrap{overflow-x:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:520px}
+th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--border)}
+th{color:var(--orange-dark);background:var(--orange-soft)}
+a{color:var(--orange-dark)}
+.chat-box{height:320px;overflow-y:auto;background:#fffaf6;border:1px solid var(--orange-border);border-radius:12px;padding:10px;margin:10px 0;display:flex;flex-direction:column;gap:8px}
+.msg{padding:9px 11px;border-radius:12px;white-space:pre-wrap;line-height:1.8;overflow-wrap:anywhere;max-width:88%}
+.msg.user{background:var(--orange);color:#fff;align-self:flex-start;border-bottom-left-radius:4px}
+.msg.bot{background:#fff;color:var(--text);align-self:flex-end;border:1px solid var(--orange-border);border-bottom-right-radius:4px}
+.msg.err{background:var(--red-bg);color:var(--red);align-self:flex-end;border:1px solid #fecaca}
+.msg-img{max-width:100%;max-height:220px;border-radius:10px;display:block;margin:6px 0}
+.msg-file{background:rgba(0,0,0,.08);padding:6px 8px;border-radius:8px;font-size:12px;margin:4px 0}
+.msg-meta{font-size:11px;color:var(--muted);border-top:1px solid var(--border);margin-top:6px;padding-top:6px}
+.msg-actions{display:flex;gap:6px;margin-top:6px;justify-content:flex-end}
+.msg-actions button{width:auto;margin:0;padding:4px 8px;font-size:11px;border-radius:7px;background:var(--orange-soft);color:var(--orange-dark);border:1px solid var(--orange-border)}
+.msg.user .msg-actions button{background:rgba(255,255,255,.22);color:#fff;border-color:rgba(255,255,255,.35)}
+.att-bar{display:flex;gap:8px;overflow-x:auto;padding:6px 0}
+.att-item{position:relative;background:var(--orange-soft);border:1px solid var(--orange-border);border-radius:10px;padding:6px 28px 6px 8px;font-size:12px;flex-shrink:0;max-width:180px}
+.att-item img{width:56px;height:56px;object-fit:cover;border-radius:8px;display:block}
+.att-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-remove{position:absolute;top:3px;right:3px;width:20px;height:20px;padding:0;border-radius:50%;background:var(--red);color:#fff;border:0;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center}
+.composer-row{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:end}
+.composer-row textarea{min-height:46px;max-height:120px;resize:none;margin:0}
+.composer-row button{height:46px;margin:0;padding:0 14px;white-space:nowrap}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{width:auto;margin:0;padding:8px 12px;font-size:12px;background:var(--orange-soft);color:var(--orange-dark);border:1px solid var(--orange-border)}
+.tabs button.active{background:var(--orange);color:#fff}
+.log-entry{border:1px solid var(--border);border-radius:10px;padding:9px;margin:8px 0;font-size:12px;background:#fff}
+.log-entry.ok{border-right:4px solid var(--green)}
+.log-entry.err{border-right:4px solid var(--red);background:var(--red-bg)}
+.log-entry.net{border-right:4px solid var(--warn);background:var(--warn-bg)}
+.log-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:4px}
+.badge{padding:2px 7px;border-radius:999px;font-size:10px;font-weight:bold}
+.badge.ok{background:var(--green-bg);color:var(--green)}
+.badge.err{background:#fee2e2;color:var(--red)}
+.badge.net{background:#fef3c7;color:var(--warn)}
+.log-kv{display:grid;grid-template-columns:70px 1fr;gap:4px 8px;font-size:12px}
+.log-kv span:first-child{color:var(--muted)}
+.log-kv span:last-child{word-break:break-all;direction:ltr;text-align:left}
+details{margin-top:6px}
+summary{cursor:pointer;color:var(--orange-dark);font-size:12px}
+pre{background:#fffaf6;border:1px solid var(--orange-border);border-radius:8px;padding:8px;overflow-x:auto;font-size:11px;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow-y:auto}
+.foot{font-size:11px;color:var(--muted);line-height:1.8;margin:10px 0 30px}
+@media(max-width:650px){
+  .row,.row3{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  body{padding:8px}
 }
-[dir="ltr"]{direction:ltr;text-align:left}
 </style>
 </head>
-<body>
+<body><main>
 
-<header class="header">
-  <div class="brand">✦ Gemini</div>
-  <div class="header-actions">
-    <button class="icon-btn" id="statsBtn" title="آمار">📊</button>
-    <button class="icon-btn" id="logsBtn" title="لاگ">📋</button>
-    <button class="icon-btn" id="settingsBtn" title="تنظیمات">⚙️</button>
+<section class="card">
+  <h1>✦ Gemini Free API Lab</h1>
+  <div class="muted">فهرست مدل‌ها، تست واقعی چت، ارسال عکس و فایل، ثبت توکن و دو لاگ جداگانه: لایه Worker و لایه Gemini.</div>
+
+  <label class="muted">آدرس Cloudflare Worker</label>
+  <input id="workerUrl" type="url" dir="ltr" value="https://api-gemenai.shirazi-aidoost.workers.dev" placeholder="https://your-worker.workers.dev">
+
+  <label class="muted">Gemini API Key (اگر داخل Secret ورکر گذاشته‌ای، خالی بگذار)</label>
+  <input id="apiKey" type="password" autocomplete="off" dir="ltr" placeholder="AIza...">
+
+  <div class="row">
+    <button id="loadBtn" onclick="loadModels()">دریافت مدل‌ها و ظرفیت</button>
+    <button class="sec" onclick="clearKey()">پاک‌کردن کلید</button>
   </div>
-</header>
+  <div id="mainStatus" class="status">کلید را وارد کن و دریافت مدل‌ها را بزن.</div>
+</section>
 
-<!-- Settings Panel -->
-<div class="panel" id="settingsPanel">
-  <div class="panel-header">
-    <span>تنظیمات اتصال</span>
-    <button class="close-btn" data-close="settingsPanel">×</button>
+<section class="card">
+  <h2>مدل‌های قابل تست</h2>
+  <div class="muted">فهرست زنده از API؛ فقط مدل‌های دارای generateContent نمایش داده می‌شوند. در صورت خطا، مدل‌های جایگزین پیشنهاد می‌شوند.</div>
+  <div class="row">
+    <select id="modelSelect"><option value="">ابتدا مدل‌ها را دریافت کن</option></select>
+    <button id="testBtn" onclick="testSelected()">تست اتصال مدل انتخابی</button>
   </div>
-  <div class="panel-body">
-    <label>آدرس Worker</label>
-    <input id="workerUrlInput" type="url" dir="ltr" placeholder="https://your-worker.workers.dev">
+  <div id="modelInfo" class="muted">ظرفیت مدل پس از دریافت فهرست نمایش داده می‌شود.</div>
+  <div id="modelTable"></div>
+</section>
 
-    <label>کلید API (اگر در Secret ورکر ذخیره شده، خالی بگذارید)</label>
-    <input id="apiKeyInput" type="password" dir="ltr" placeholder="AIza...">
+<section class="card">
+  <h2>چت آزمایشی (متن + عکس + فایل)</h2>
+  <div id="chat" class="chat-box"><div class="muted">یک مدل انتخاب کن و پیام بفرست.</div></div>
 
-    <div class="checkbox-row">
-      <input type="checkbox" id="rememberKey">
-      <label for="rememberKey">ذخیره کلید در همین مرورگر</label>
-    </div>
+  <div id="attBar" class="att-bar" style="display:none"></div>
+  <input id="fileInput" type="file" multiple hidden onchange="onFilesSelected(event)">
 
-    <label>مدل</label>
-    <select id="modelSelect"><option value="">ابتدا مدل‌ها را بارگیری کنید</option></select>
-
-    <div class="btn-row">
-      <button class="primary" id="loadModelsBtn">بارگیری مدل‌ها</button>
-      <button class="secondary" id="testBtn">تست اتصال</button>
-    </div>
-
-    <div class="status" id="connStatus">کلید را وارد کنید (یا اگر در ورکر Secret است، خالی بگذارید) و «بارگیری مدل‌ها» را بزنید.</div>
+  <div class="composer-row">
+    <button class="sec" id="attachBtn" onclick="document.getElementById('fileInput').click()" title="پیوست عکس یا فایل">📎</button>
+    <textarea id="prompt" rows="1" placeholder="پیام خود را بنویس..."></textarea>
+    <button id="sendBtn" onclick="sendChat()">ارسال</button>
   </div>
-</div>
+</section>
 
-<!-- Stats Panel -->
-<div class="panel" id="statsPanel">
-  <div class="panel-header">
-    <span>آمار مصرف</span>
-    <button class="close-btn" data-close="statsPanel">×</button>
+<section class="card">
+  <h2>مصرف ثبت‌شده در همین صفحه</h2>
+  <div class="metrics">
+    <div class="metric"><span>درخواست موفق</span><b id="reqCount">0</b></div>
+    <div class="metric"><span>توکن ورودی</span><b id="inTokens">0</b></div>
+    <div class="metric"><span>توکن خروجی</span><b id="outTokens">0</b></div>
+    <div class="metric"><span>مجموع توکن</span><b id="totalTokens">0</b></div>
   </div>
-  <div class="panel-body">
-    <div class="stats-grid">
-      <div class="stat"><div class="stat-label">درخواست</div><div class="stat-value" id="statReq">0</div></div>
-      <div class="stat"><div class="stat-label">ورودی</div><div class="stat-value" id="statIn">0</div></div>
-      <div class="stat"><div class="stat-label">خروجی</div><div class="stat-value" id="statOut">0</div></div>
-      <div class="stat"><div class="stat-label">مجموع</div><div class="stat-value" id="statTotal">0</div></div>
-    </div>
-    <button class="secondary" id="resetStatsBtn" style="width:100%;padding:11px;border-radius:10px;border:none;background:var(--orange-light);color:var(--orange-dark);font-weight:bold;cursor:pointer">پاک کردن آمار</button>
-  </div>
-</div>
+  <div id="lastUsage" class="status muted">هنوز درخواستی ارسال نشده است.</div>
+  <button class="sec" onclick="resetStats()">پاک‌کردن آمار محلی</button>
+</section>
 
-<!-- Logs Panel -->
-<div class="panel" id="logsPanel">
-  <div class="panel-header">
-    <span>لاگ‌ها</span>
-    <div class="panel-actions">
-      <button class="icon-btn" id="downloadLogsBtn" title="دانلود">⬇️</button>
-      <button class="icon-btn" id="clearLogsBtn" title="پاک">🗑️</button>
-      <button class="close-btn" data-close="logsPanel">×</button>
-    </div>
-  </div>
+<section class="card">
+  <h2>لاگ‌های جداگانه</h2>
   <div class="tabs">
-    <button class="tab active" data-tab="worker">لاگ Worker (لایه انتقال)</button>
-    <button class="tab" data-tab="gemini">لاگ Gemini (لایه پاسخ)</button>
+    <button id="tabWorker" class="active" onclick="switchLogTab('worker')">لاگ لایه Worker (رسیدن پیام)</button>
+    <button id="tabGemini" onclick="switchLogTab('gemini')">لاگ لایه Gemini (پاسخ/خطا)</button>
   </div>
-  <div class="panel-body">
-    <div id="logWorker" class="log-view"></div>
-    <div id="logGemini" class="log-view" style="display:none"></div>
+  <div id="workerLogBox"></div>
+  <div id="geminiLogBox" style="display:none"></div>
+  <div class="row" style="margin-top:8px">
+    <button class="sec" onclick="downloadLogs()">دانلود لاگ‌ها (JSON)</button>
+    <button class="sec" onclick="clearLogs()">پاک‌کردن لاگ‌ها</button>
   </div>
+</section>
+
+<section class="card">
+  <h2>سهمیه و محدودیت‌ها</h2>
+  <div class="warn">API عمومی models.list سهمیه باقی‌مانده پروژه را برنمی‌گرداند. این صفحه مصرف همین نشست را ثبت می‌کند؛ برای سقف تجمیعی به داشبورد گوگل برو.</div>
+  <p>
+    <a target="_blank" rel="noopener" href="https://aistudio.google.com/rate-limit?timeRange=last-28-days">مشاهده Rate Limits پروژه</a> ·
+    <a target="_blank" rel="noopener" href="https://aistudio.google.com/usage">مشاهده Usage</a> ·
+    <a target="_blank" rel="noopener" href="https://ai.google.dev/gemini-api/docs/pricing">قیمت‌گذاری رسمی</a>
+  </p>
+</section>
+
+<div class="foot">
+  کلید واقعی را در GitHub Pages عمومی وارد نکن. در صورت مسدودشدن CORS، ورکر باید هدر Access-Control-Allow-Origin برگرداند و OPTIONS را پاسخ دهد.
 </div>
 
-<!-- Chat -->
-<main class="chat" id="chat">
-  <div class="empty-state" id="emptyState">
-    <div class="empty-icon">✦</div>
-    <div class="empty-title">شروع گفتگو</div>
-    <div class="empty-sub">پیام بنویسید یا عکس و فایل پیوست کنید</div>
-  </div>
 </main>
-
-<!-- Attachments bar -->
-<div class="attachments-bar" id="attachmentsBar" style="display:none"></div>
-
-<!-- Composer -->
-<div class="composer">
-  <input type="file" id="fileInput" multiple hidden>
-  <button class="icon-btn" id="attachBtn" title="پیوست">📎</button>
-  <textarea id="messageInput" rows="1" placeholder="پیام..."></textarea>
-  <button class="send-btn" id="sendBtn" title="ارسال">➤</button>
-</div>
-
 <script>
 'use strict';
-const DEFAULT_WORKER='https://api-gemenai.shirazi-aidoost.workers.dev';
-const STORAGE_KEY='gemini_worker_settings_v2';
-const MAX_FILE_SIZE=5*1024*1024;
-const MAX_TOTAL_SIZE=12*1024*1024;
 
-const state={
-  workerUrl:DEFAULT_WORKER,apiKey:'',rememberKey:false,model:'',models:[],
-  attachments:[],history:[],
-  stats:{requests:0,input:0,output:0,total:0},
-  workerLog:[],geminiLog:[]
-};
+const FALLBACK_IDS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+let models = [];
+let stats = { requests: 0, input: 0, output: 0, total: 0 };
+let pendingAtts = [];
+let workerLogs = [];
+let geminiLogs = [];
 
-const $=id=>document.getElementById(id);
-const els={
-  chat:$('chat'),emptyState:$('emptyState'),workerUrlInput:$('workerUrlInput'),
-  apiKeyInput:$('apiKeyInput'),rememberKey:$('rememberKey'),modelSelect:$('modelSelect'),
-  loadModelsBtn:$('loadModelsBtn'),testBtn:$('testBtn'),connStatus:$('connStatus'),
-  messageInput:$('messageInput'),sendBtn:$('sendBtn'),attachBtn:$('attachBtn'),
-  fileInput:$('fileInput'),attachmentsBar:$('attachmentsBar'),
-  statReq:$('statReq'),statIn:$('statIn'),statOut:$('statOut'),statTotal:$('statTotal'),
-  resetStatsBtn:$('resetStatsBtn'),logWorker:$('logWorker'),logGemini:$('logGemini'),
-  downloadLogsBtn:$('downloadLogsBtn'),clearLogsBtn:$('clearLogsBtn')
-};
+const $ = id => document.getElementById(id);
+const key = () => $('apiKey').value.trim();
+const fmt = n => (Number(n) || 0).toLocaleString('en-US');
+const modelId = m => (m.name || '').replace(/^models\//, '');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-const fmt=n=>(Number(n)||0).toLocaleString('en-US');
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmtTime=d=>(d instanceof Date?d:new Date(d)).toLocaleTimeString('fa-IR',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const fmtBytes=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';
-
-function loadSettings(){
-  try{const s=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
-    if(s.workerUrl)state.workerUrl=s.workerUrl;
-    if(s.model)state.model=s.model;
-    if(s.rememberKey&&s.apiKey){state.apiKey=s.apiKey;state.rememberKey=true;}
-  }catch(e){}
-  els.workerUrlInput.value=state.workerUrl;
-  els.apiKeyInput.value=state.apiKey;
-  els.rememberKey.checked=state.rememberKey;
-}
-function saveSettings(){
-  state.workerUrl=els.workerUrlInput.value.trim()||DEFAULT_WORKER;
-  state.apiKey=els.apiKeyInput.value.trim();
-  state.rememberKey=els.rememberKey.checked;
-  const d={workerUrl:state.workerUrl,model:state.model};
-  if(state.rememberKey){d.apiKey=state.apiKey;d.rememberKey=true;}
-  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(d));}catch(e){}
+function getBase() {
+  let w = ($('workerUrl').value || '').trim();
+  if (!w) return 'https://generativelanguage.googleapis.com/v1beta';
+  w = w.replace(/\/+$/, '');
+  if (w.endsWith('/v1beta')) return w;
+  return w + '/v1beta';
 }
 
-function openPanel(id){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('open'));$(id).classList.add('open');if(id==='logsPanel')renderLogs();}
-function closePanel(id){$(id).classList.remove('open');}
-$('settingsBtn').onclick=()=>$('settingsPanel').classList.contains('open')?closePanel('settingsPanel'):openPanel('settingsPanel');
-$('statsBtn').onclick=()=>$('statsPanel').classList.contains('open')?closePanel('statsPanel'):openPanel('statsPanel');
-$('logsBtn').onclick=()=>$('logsPanel').classList.contains('open')?closePanel('logsPanel'):openPanel('logsPanel');
-document.querySelectorAll('.close-btn').forEach(b=>b.onclick=e=>closePanel(e.target.dataset.close));
-document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
-  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
-  t.classList.add('active');
-  els.logWorker.style.display=t.dataset.tab==='worker'?'':'none';
-  els.logGemini.style.display=t.dataset.tab==='gemini'?'':'none';
-});
-
-function diagnoseError(e){
-  if(!e)return'';
-  const c=e.code||e.status||'',m=(e.message||'').toLowerCase();
-  if(e.source==='network'||c==='NETWORK')return'📡 درخواست به Worker نرسید. آدرس Worker، اتصال اینترنت، یا تنظیمات CORS را بررسی کنید.';
-  if(c===400||m.includes('invalid_argument'))return'🔧 درخواست نامعتبر است: نام مدل، ساختار JSON، یا کلید API را بررسی کنید.';
-  if(c===401||c===403||m.includes('api key'))return'🔑 کلید API نامعتبر است یا دسترسی به این مدل ندارد.';
-  if(c===404||m.includes('not found'))return'🧭 مدل یا مسیر پیدا نشد. نام مدل را بررسی کنید.';
-  if(c===429||m.includes('quota'))return'⏱️ به محدودیت نرخ یا سهمیه خورده‌اید. کمی صبر کنید.';
-  if(c>=500)return'🌐 سرور Google یا Worker مشکل موقت دارد.';
-  return'';
-}
-
-/* ============ Models ============ */
-async function loadModels(){
-  saveSettings();
-  if(!state.workerUrl){els.connStatus.textContent='آدرس Worker را وارد کنید.';els.connStatus.className='status error';return;}
-  els.connStatus.textContent='در حال دریافت فهرست مدل‌ها...';els.connStatus.className='status loading';
-  els.loadModelsBtn.disabled=true;
-  const url=new URL(state.workerUrl+'/v1beta/models');
-  url.searchParams.set('pageSize','100');
-  if(state.apiKey)url.searchParams.set('key',state.apiKey);
-  try{
-    const res=await fetch(url.toString());
-    const raw=await res.text();
-    let data=null;try{data=JSON.parse(raw);}catch(e){}
-    if(!res.ok){
-      const msg=data?.error?.message||`HTTP ${res.status}`;
-      els.connStatus.textContent=`خطا: ${msg}`;els.connStatus.className='status error';
-      return;
-    }
-    state.models=(data.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent'))
-      .map(m=>({id:(m.name||'').replace(/^models\//,''),displayName:m.displayName||'',description:m.description||''}))
-      .sort((a,b)=>a.id.localeCompare(b.id));
-    renderModelSelect();
-    els.connStatus.textContent=`✅ ${state.models.length} مدل بارگیری شد`;
-    els.connStatus.className='status success';
-    if(state.models.length&&!state.model){state.model=state.models[0].id;els.modelSelect.value=state.model;saveSettings();}
-  }catch(err){
-    els.connStatus.textContent=`خطای شبکه: ${err.message}`;els.connStatus.className='status error';
-  }finally{els.loadModelsBtn.disabled=false;}
-}
-function renderModelSelect(){
-  const sel=els.modelSelect;sel.innerHTML='';
-  if(!state.models.length){const o=document.createElement('option');o.value='';o.textContent='ابتدا مدل‌ها را بارگیری کنید';sel.appendChild(o);return;}
-  state.models.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.id;sel.appendChild(o);});
-  if(state.model)sel.value=state.model;
-}
-els.modelSelect.onchange=()=>{state.model=els.modelSelect.value;saveSettings();};
-
-/* ============ Attachments ============ */
-els.attachBtn.onclick=()=>els.fileInput.click();
-els.fileInput.onchange=async e=>{
-  const files=Array.from(e.target.files);e.target.value='';
-  for(const f of files){
-    if(f.size>MAX_FILE_SIZE){alert(`فایل "${f.name}" بزرگ‌تر از ۵ مگابایت است.`);continue;}
-    const total=state.attachments.reduce((s,a)=>s+a.size,0)+f.size;
-    if(total>MAX_TOTAL_SIZE){alert('مجموع حجم پیوست‌ها نباید بیشتر از ۱۲ مگابایت باشد.');continue;}
-    await addAttachment(f);
+function withKey(url, headers = {}) {
+  const u = url instanceof URL ? new URL(url.toString()) : new URL(url);
+  const k = key();
+  const h = { ...headers };
+  if (k) {
+    u.searchParams.set('key', k);
+    h['x-goog-api-key'] = k;
   }
-  renderAttachments();
-};
-async function addAttachment(file){
-  const isImage=file.type.startsWith('image/');
-  const isText=file.type.startsWith('text/')||file.type==='application/json'||/\.(txt|md|csv|log|json|xml|yaml|yml|ini)$/i.test(file.name);
-  const att={id:'att-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),name:file.name,size:file.size,mime:file.type||'application/octet-stream',isImage,isText};
-  if(isText&&file.size<200*1024){att.text=await fileToText(file);}
-  else{att.base64=await fileToBase64(file);}
-  state.attachments.push(att);
-}
-const fileToBase64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f);});
-const fileToText=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsText(f);});
-
-function renderAttachments(){
-  const bar=els.attachmentsBar;
-  if(!state.attachments.length){bar.style.display='none';bar.innerHTML='';return;}
-  bar.style.display='flex';
-  bar.innerHTML=state.attachments.map(a=>{
-    if(a.isImage&&a.base64)return `<div class="attachment-item"><img src="data:${a.mime};base64,${a.base64}" alt=""><button class="remove-att" data-remove="${a.id}">×</button></div>`;
-    return `<div class="attachment-item file"><div><div class="file-name">${esc(a.name)}</div><div class="file-size">${fmtBytes(a.size)}</div></div><button class="remove-att" data-remove="${a.id}">×</button></div>`;
-  }).join('');
-  bar.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{
-    state.attachments=state.attachments.filter(a=>a.id!==b.dataset.remove);
-    renderAttachments();
-  });
+  return { u, h };
 }
 
-/* ============ Chat UI ============ */
-function hideEmpty(){if(els.emptyState)els.emptyState.style.display='none';}
-function scrollBottom(){requestAnimationFrame(()=>{els.chat.scrollTop=els.chat.scrollHeight;});}
-function addUserMessage(text,atts){
-  hideEmpty();
-  const m=document.createElement('div');m.className='message user';
-  let h='<div class="message-content">';
-  if(atts&&atts.length){
-    h+='<div class="message-attachments">';
-    for(const a of atts){
-      if(a.isImage&&a.base64)h+=`<img class="msg-image" src="data:${a.mime};base64,${a.base64}" alt="">`;
-      else h+=`<div class="msg-file">📄 ${esc(a.name)} (${fmtBytes(a.size)})</div>`;
-    }
-    h+='</div>';
+function clearKey() {
+  $('apiKey').value = '';
+  $('mainStatus').textContent = 'کلید پاک شد.';
+}
+
+function setBusy(v) {
+  $('loadBtn').disabled = v;
+  $('sendBtn').disabled = v;
+  $('testBtn').disabled = v;
+}
+
+function addMsg(content, kind) {
+  const c = $('chat');
+  if (c.firstElementChild && c.firstElementChild.classList.contains('muted')) c.innerHTML = '';
+  const d = document.createElement('div');
+  d.className = 'msg ' + kind;
+  d.innerHTML = content;
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
+  return d;
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => alert('کپی شد')).catch(() => fallbackCopy(text));
+  } else fallbackCopy(text);
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); alert('کپی شد'); } catch(e) {}
+  document.body.removeChild(ta);
+}
+function downloadText(text, filename) {
+  const b = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const u = URL.createObjectURL(b);
+  const a = document.createElement('a');
+  a.href = u; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(u);
+}
+
+/* ================= Logs ================= */
+function maskUrl(u) {
+  try {
+    const x = new URL(u.toString());
+    if (x.searchParams.has('key')) x.searchParams.set('key', '***');
+    return x.toString();
+  } catch(e) { return String(u); }
+}
+
+function switchLogTab(tab) {
+  $('tabWorker').classList.toggle('active', tab === 'worker');
+  $('tabGemini').classList.toggle('active', tab === 'gemini');
+  $('workerLogBox').style.display = tab === 'worker' ? '' : 'none';
+  $('geminiLogBox').style.display = tab === 'gemini' ? '' : 'none';
+}
+
+function renderLogs() {
+  const wb = $('workerLogBox');
+  if (!workerLogs.length) {
+    wb.innerHTML = '<div class="muted">هنوز درخواستی از لایه Worker ثبت نشده است.</div>';
+  } else {
+    wb.innerHTML = workerLogs.slice().reverse().map(e => {
+      const cls = e.outcome === 'ok' ? 'ok' : e.outcome === 'network' ? 'net' : 'err';
+      const badge = e.outcome === 'ok' ? 'موفق' : e.outcome === 'network' ? 'خطای شبکه/نرسیدن به ورکر' : 'خطای HTTP';
+      return `<div class="log-entry ${cls}">
+        <div class="log-head">
+          <span class="badge ${cls}">${badge}</span>
+          <span>${new Date(e.time).toLocaleTimeString('fa-IR')}</span>
+          <span>${esc(e.kind)}</span>
+          <span>${e.duration}ms</span>
+        </div>
+        <div class="log-kv">
+          <span>مدل</span><span>${esc(e.model)}</span>
+          <span>متد</span><span>${esc(e.method)}</span>
+          <span>وضعیت</span><span>${e.status === null ? '—' : 'HTTP ' + e.status}</span>
+          <span>آدرس</span><span>${esc(e.url)}</span>
+          ${e.error ? `<span>خطا</span><span style="color:#dc2626">${esc(e.error)}</span>` : ''}
+        </div>
+        ${e.preview ? `<details><summary>پیش‌نمایش پاسخ خام از Worker</summary><pre>${esc(e.preview)}</pre></details>` : ''}
+      </div>`;
+    }).join('');
   }
-  if(text)h+=`<div class="msg-text">${esc(text)}</div>`;
-  h+='</div><div class="message-actions"><button class="msg-action-btn" data-action="copy">📋</button><button class="msg-action-btn" data-action="download">⬇️</button></div>';
-  m.innerHTML=h;
-  const full=text||'';
-  m.querySelector('[data-action="copy"]').onclick=()=>copyText(full);
-  m.querySelector('[data-action="download"]').onclick=()=>downloadText(full,'message.txt');
-  els.chat.appendChild(m);scrollBottom();
-}
-function addBotMessage(text,usage){
-  hideEmpty();
-  const m=document.createElement('div');m.className='message bot';
-  let h='<div class="message-content">';
-  h+=`<div class="msg-text">${esc(text)}</div>`;
-  if(usage){
-    h+=`<div class="message-meta"><span>ورودی: ${fmt(usage.promptTokenCount)}</span><span>خروجی: ${fmt(usage.candidatesTokenCount)}</span><span>مجموع: ${fmt(usage.totalTokenCount)}</span></div>`;
+
+  const gb = $('geminiLogBox');
+  if (!geminiLogs.length) {
+    gb.innerHTML = '<div class="muted">هنوز پاسخ یا خطایی از لایه Gemini ثبت نشده است.</div>';
+  } else {
+    gb.innerHTML = geminiLogs.slice().reverse().map(e => {
+      const cls = e.success ? 'ok' : 'err';
+      return `<div class="log-entry ${cls}">
+        <div class="log-head">
+          <span class="badge ${cls}">${e.success ? 'موفق' : 'خطا'}</span>
+          <span>${new Date(e.time).toLocaleTimeString('fa-IR')}</span>
+          <span>${esc(e.kind)}</span>
+        </div>
+        <div class="log-kv">
+          <span>مدل</span><span>${esc(e.model)}</span>
+          ${e.success ? `
+            <span>پایان</span><span>${esc(e.finishReason || '-')}</span>
+            <span>توکن‌ها</span><span>ورودی ${fmt(e.usage.promptTokenCount)} | خروجی ${fmt(e.usage.candidatesTokenCount)} | مجموع ${fmt(e.usage.totalTokenCount)}</span>
+            ${e.text ? `<span>متن</span><span>${esc(e.text.slice(0, 500))}</span>` : ''}
+          ` : `
+            <span>منبع</span><span>${esc(e.source || 'gemini')}</span>
+            <span>کد</span><span>${esc(String(e.code || '-'))}</span>
+            <span>وضعیت</span><span>${esc(String(e.status || '-'))}</span>
+            <span>پیام</span><span style="color:#dc2626">${esc(e.message || '')}</span>
+          `}
+        </div>
+        ${!e.success && e.details ? `<details><summary>جزئیات کامل خطای Gemini / Worker</summary><pre>${esc(JSON.stringify(e.details, null, 2))}</pre></details>` : ''}
+      </div>`;
+    }).join('');
   }
-  h+='</div><div class="message-actions"><button class="msg-action-btn" data-action="copy">📋</button><button class="msg-action-btn" data-action="download">⬇️</button></div>';
-  m.innerHTML=h;
-  m.querySelector('[data-action="copy"]').onclick=()=>copyText(text);
-  m.querySelector('[data-action="download"]').onclick=()=>downloadText(text,'response.txt');
-  els.chat.appendChild(m);scrollBottom();
-}
-function addErrorMessage(err){
-  hideEmpty();
-  const m=document.createElement('div');m.className='message error';
-  const label=err.type==='worker'?'❌ خطای لایه Worker':'❌ خطای Gemini';
-  const hint=diagnoseError(err.detail||err);
-  let h=`<div class="message-content"><div class="msg-text"><strong>${label}</strong><div>${esc(err.message)}</div>`;
-  if(hint)h+=`<div class="error-hint">${hint}</div>`;
-  if(err.detail)h+=`<div class="error-detail">${esc(JSON.stringify(err.detail,null,2))}</div>`;
-  h+='</div></div><div class="message-actions"><button class="msg-action-btn" data-action="copy">📋</button></div>';
-  m.innerHTML=h;
-  const full=`[${err.type}] ${err.message}`+(err.detail?'\n'+JSON.stringify(err.detail,null,2):'');
-  m.querySelector('[data-action="copy"]').onclick=()=>copyText(full);
-  els.chat.appendChild(m);scrollBottom();
-}
-function addLoading(){
-  hideEmpty();
-  const m=document.createElement('div');m.className='message bot loading';m.id='loadingMsg';
-  m.innerHTML='<div class="message-content"><div class="typing"><span></span><span></span><span></span></div></div>';
-  els.chat.appendChild(m);scrollBottom();
-}
-function removeLoading(){const e=document.getElementById('loadingMsg');if(e)e.remove();}
-
-async function copyText(t){
-  try{await navigator.clipboard.writeText(t);toast('کپی شد ✅');}
-  catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('کپی شد ✅');}catch(_){}document.body.removeChild(ta);}
-}
-function downloadText(t,name){
-  const b=new Blob([t],{type:'text/plain;charset=utf-8'});
-  const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;
-  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);toast('دانلود شد ⬇️');
-}
-function toast(msg){
-  const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);
-  setTimeout(()=>t.classList.add('show'),10);
-  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},2000);
 }
 
-/* ============ Core: call Gemini via Worker ============ */
-async function callGemini(text,atts){
-  const model=state.model;
-  const url=new URL(`${state.workerUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`);
-  if(state.apiKey)url.searchParams.set('key',state.apiKey);
+function clearLogs() {
+  workerLogs = [];
+  geminiLogs = [];
+  renderLogs();
+}
 
-  const parts=[];
-  if(text)parts.push({text});
-  for(const a of atts){
-    if(a.isText&&a.text)parts.push({text:`--- ${a.name} ---\n${a.text}\n--- end ---`});
-    else if(a.base64)parts.push({inline_data:{mime_type:a.mime,data:a.base64}});
-  }
-  const contents=[...state.history,{role:'user',parts}];
-  const body={contents,generationConfig:{temperature:0.7,maxOutputTokens:2048}};
-
-  const now=new Date();
-  const wEntry={
-    id:'w-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),
-    timestamp:now,method:'POST',
-    url:url.toString().replace(/key=[^&]+/,'key=***'),
-    model,
-    reqSummary:{contentsCount:contents.length,partsCount:parts.length,textLength:text.length,attachments:atts.map(a=>({name:a.name,size:a.size,mime:a.mime}))},
-    responseStatus:null,responseStatusText:null,responseHeaders:null,responseBodyPreview:null,
-    durationMs:null,error:null,outcome:'pending'
+function downloadLogs() {
+  const data = {
+    exportedAt: new Date().toISOString(),
+    workerUrl: $('workerUrl').value.trim(),
+    stats,
+    workerLogs,
+    geminiLogs
   };
-  const gEntry={
-    id:'g-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),
-    timestamp:now,model,workerLogId:wEntry.id,
-    success:false,text:null,finishReason:null,usage:null,error:null
+  const b = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const u = URL.createObjectURL(b);
+  const a = document.createElement('a');
+  a.href = u;
+  a.download = 'gemini-worker-logs.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(u);
+}
+
+/* ================= Core fetch + logs ================= */
+async function loggedFetch(u, opt, meta) {
+  const w = {
+    id: 'w' + Date.now() + Math.random().toString(36).slice(2, 6),
+    time: new Date(),
+    kind: meta.kind,
+    model: meta.model || '-',
+    method: opt.method || 'GET',
+    url: maskUrl(u),
+    status: null,
+    duration: 0,
+    outcome: 'pending',
+    error: null,
+    preview: ''
   };
-  state.workerLog.push(wEntry);
-  state.geminiLog.push(gEntry);
+  workerLogs.push(w);
   renderLogs();
 
-  const start=performance.now();
-  try{
-    const res=await fetch(url.toString(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const dur=Math.round(performance.now()-start);
-    wEntry.durationMs=dur;
-    wEntry.responseStatus=res.status;
-    wEntry.responseStatusText=res.statusText;
-    const headers={};res.headers.forEach((v,k)=>headers[k]=v);
-    wEntry.responseHeaders=headers;
-
-    const raw=await res.text();
-    let parsed=null,parseErr=null;
-    try{parsed=JSON.parse(raw);}catch(e){parseErr=e.message;}
-    wEntry.responseBodyPreview=parsed?JSON.stringify(parsed).substring(0,1200):raw.substring(0,1200);
-
-    if(!res.ok){
-      wEntry.outcome='error';
-      const errObj=parsed?.error;
-      if(errObj&&typeof errObj==='object'){
-        gEntry.error={source:'gemini',code:errObj.code||res.status,status:errObj.status||res.statusText,message:errObj.message||'Unknown Gemini error',details:errObj.details||null};
-        state.stats.requests++;updateStatsUI();renderLogs();
-        throw{type:'gemini',status:res.status,message:errObj.message||`HTTP ${res.status}`,detail:errObj};
-      }else if(parseErr){
-        gEntry.error={source:'worker',code:res.status,status:res.statusText,message:`پاسخ غیرمنتظره از Worker (HTTP ${res.status})`,details:raw.substring(0,600)};
-        updateStatsUI();renderLogs();
-        throw{type:'worker',status:res.status,message:`پاسخ غیرمنتظره از Worker (HTTP ${res.status})`,detail:{raw:raw.substring(0,600)}};
-      }else{
-        gEntry.error={source:'unknown',code:res.status,status:res.statusText,message:`خطای ناشناخته (HTTP ${res.status})`,details:parsed};
-        updateStatsUI();renderLogs();
-        throw{type:'unknown',status:res.status,message:`خطای ناشناخته HTTP ${res.status}`,detail:parsed};
-      }
-    }
-
-    if(!parsed||!Array.isArray(parsed.candidates)||parsed.candidates.length===0){
-      wEntry.outcome='unexpected';
-      gEntry.error={source:'gemini',code:'UNEXPECTED',message:'پاسخ موفق بود ولی candidates ندارد',details:parsed||raw.substring(0,600)};
-      renderLogs();
-      throw{type:'gemini',message:'پاسخ نامعتبر از Gemini (بدون candidates)',detail:parsed||raw.substring(0,600)};
-    }
-
-    const cand=parsed.candidates[0];
-    const finishReason=cand.finishReason||null;
-    const responseText=(cand.content?.parts||[]).map(p=>p.text||'').join('');
-    const usage=parsed.usageMetadata||{};
-
-    wEntry.outcome='success';
-    gEntry.success=true;
-    gEntry.text=responseText;
-    gEntry.finishReason=finishReason;
-    gEntry.usage=usage;
-
-    state.stats.requests++;
-    state.stats.input+=usage.promptTokenCount||0;
-    state.stats.output+=usage.candidatesTokenCount||0;
-    state.stats.total+=usage.totalTokenCount||0;
-    updateStatsUI();renderLogs();
-
-    return{text:responseText||'(پاسخ خالی)',usage,finishReason};
-  }catch(err){
-    const dur=Math.round(performance.now()-start);
-    if(wEntry.responseStatus===null){
-      wEntry.durationMs=dur;
-      wEntry.outcome='network-error';
-      wEntry.error=err.message||String(err);
-      gEntry.error={source:'network',code:'NETWORK',message:err.message||'Network error',details:'درخواست به Worker نرسید'};
-      renderLogs();
-      if(err.type!=='gemini'&&err.type!=='worker'&&err.type!=='unknown'){
-        throw{type:'worker',message:err.message||'خطای شبکه',detail:{name:err.name,message:err.message}};
-      }
-    }else if(wEntry.outcome==='pending'){
-      wEntry.outcome='error';
-    }
+  const t0 = performance.now();
+  try {
+    const res = await fetch(u, opt);
+    w.duration = Math.round(performance.now() - t0);
+    w.status = res.status;
+    const raw = await res.text();
+    w.preview = raw.slice(0, 1200);
+    w.outcome = res.ok ? 'ok' : 'http-error';
     renderLogs();
-    throw err;
+    return { res, raw };
+  } catch (err) {
+    w.duration = Math.round(performance.now() - t0);
+    w.outcome = 'network';
+    w.error = err.message || String(err);
+    renderLogs();
+    throw Object.assign(new Error(err.message || 'Network error'), {
+      source: 'worker',
+      status: 0,
+      detail: { name: err.name, message: err.message },
+      alreadyLogged: true
+    });
   }
 }
 
-/* ============ Send / Test ============ */
-els.sendBtn.onclick=sendMessage;
-els.messageInput.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}};
-els.messageInput.oninput=()=>{els.messageInput.style.height='auto';els.messageInput.style.height=Math.min(els.messageInput.scrollHeight,120)+'px';};
+function pushGeminiError(o) {
+  geminiLogs.push({
+    time: new Date(),
+    success: false,
+    kind: o.kind || 'chat',
+    model: o.model || '-',
+    source: o.source || 'gemini',
+    code: o.code,
+    status: o.status,
+    message: o.message,
+    details: o.details || null
+  });
+  renderLogs();
+}
 
-async function sendMessage(){
-  saveSettings();
-  const text=els.messageInput.value.trim();
-  const atts=state.attachments.slice();
-  if(!text&&!atts.length)return;
-  if(!state.model){toast('ابتدا یک مدل انتخاب کنید');return;}
+function pushGeminiSuccess(o) {
+  geminiLogs.push({
+    time: new Date(),
+    success: true,
+    kind: o.kind || 'chat',
+    model: o.model || '-',
+    finishReason: o.finishReason || null,
+    usage: o.usage || {},
+    text: o.text || ''
+  });
+  renderLogs();
+}
 
-  addUserMessage(text,atts);
-  els.messageInput.value='';els.messageInput.style.height='auto';
-  state.attachments=[];renderAttachments();
-
-  els.sendBtn.disabled=true;addLoading();
-  try{
-    const r=await callGemini(text,atts);
-    removeLoading();
-    addBotMessage(r.text,r.usage);
-
-    const userParts=[];
-    if(text)userParts.push({text});
-    for(const a of atts){
-      if(a.isText&&a.text)userParts.push({text:`--- ${a.name} ---\n${a.text}\n--- end ---`});
-      else if(a.base64)userParts.push({inline_data:{mime_type:a.mime,data:a.base64}});
-    }
-    state.history.push({role:'user',parts:userParts});
-    state.history.push({role:'model',parts:[{text:r.text}]});
-    trimHistory();
-  }catch(err){
-    removeLoading();
-    addErrorMessage(err);
-  }finally{
-    els.sendBtn.disabled=false;els.messageInput.focus();
+/* ================= Models ================= */
+async function loadModels() {
+  if (!key() && !$('workerUrl').value.trim()) {
+    $('mainStatus').textContent = 'کلید یا آدرس Worker را وارد کن.';
+    return;
   }
-}
-
-function trimHistory(){
-  if(state.history.length>20)state.history=state.history.slice(-20);
-  let total=0;
-  for(const m of state.history)for(const p of m.parts)if(p.inline_data?.data)total+=p.inline_data.data.length;
-  while(total>15*1024*1024&&state.history.length>2){
-    state.history.splice(0,2);
-    total=0;
-    for(const m of state.history)for(const p of m.parts)if(p.inline_data?.data)total+=p.inline_data.data.length;
-  }
-}
-
-async function testConnection(){
-  saveSettings();
-  if(!state.model){els.connStatus.textContent='ابتدا یک مدل انتخاب کنید.';els.connStatus.className='status error';return;}
-  els.connStatus.textContent='در حال تست...';els.connStatus.className='status loading';
-  els.testBtn.disabled=true;
-  const savedHistory=state.history;
-  state.history=[];
-  try{
-    const r=await callGemini('سلام! فقط بگو: اتصال برقرار است.',[]);
-    els.connStatus.textContent=`✅ موفق: ${r.text.substring(0,80)}`;
-    els.connStatus.className='status success';
-  }catch(err){
-    els.connStatus.textContent=`❌ ${err.message}`;els.connStatus.className='status error';
-  }finally{
-    state.history=savedHistory;
-    els.testBtn.disabled=false;
-  }
-}
-els.loadModelsBtn.onclick=loadModels;
-els.testBtn.onclick=testConnection;
-els.workerUrlInput.onchange=saveSettings;
-els.apiKeyInput.onchange=saveSettings;
-els.rememberKey.onchange=saveSettings;
-
-/* ============ Stats ============ */
-function updateStatsUI(){
-  els.statReq.textContent=fmt(state.stats.requests);
-  els.statIn.textContent=fmt(state.stats.input);
-  els.statOut.textContent=fmt(state.stats.output);
-  els.statTotal.textContent=fmt(state.stats.total);
-}
-els.resetStatsBtn.onclick=()=>{state.stats={requests:0,input:0,output:0,total:0};updateStatsUI();toast('آمار پاک شد');};
-
-/* ============ Logs ============ */
-function renderLogs(){renderWorkerLog();renderGeminiLog();}
-
-function renderWorkerLog(){
-  const c=els.logWorker;
-  if(!state.workerLog.length){c.innerHTML='<div class="log-empty">هنوز لاگی وجود ندارد</div>';return;}
-  c.innerHTML=state.workerLog.slice().reverse().map(e=>{
-    const cls={success:'log-success',error:'log-error','network-error':'log-error',unexpected:'log-warn',pending:'log-pending'}[e.outcome]||'';
-    const status=e.responseStatus||(e.outcome==='network-error'?'NO RESPONSE':'?');
-    let h=`<div class="log-entry ${cls}"><div class="log-header"><span class="log-time">${fmtTime(e.timestamp)}</span><span class="log-status">HTTP ${status}</span>${e.durationMs?`<span class="log-duration">${e.durationMs}ms</span>`:''}</div>`;
-    h+=`<div class="log-row"><span class="log-label">URL</span><span class="log-value" dir="ltr">${esc(e.url)}</span></div>`;
-    h+=`<div class="log-row"><span class="log-label">مدل</span><span class="log-value" dir="ltr">${esc(e.model)}</span></div>`;
-    h+=`<div class="log-row"><span class="log-label">درخواست</span><span class="log-value">${e.reqSummary.contentsCount} پیام، ${e.reqSummary.partsCount} بخش، ${e.reqSummary.textLength} کاراکتر</span></div>`;
-    if(e.reqSummary.attachments.length)h+=`<div class="log-row"><span class="log-label">پیوست‌ها</span><span class="log-value">${e.reqSummary.attachments.map(a=>esc(a.name)+' ('+fmtBytes(a.size)+')').join('، ')}</span></div>`;
-    if(e.error)h+=`<div class="log-error-msg">${esc(e.error)}</div>`;
-    if(e.responseBodyPreview)h+=`<details class="log-details"><summary>پیش‌نمایش پاسخ</summary><pre dir="ltr">${esc(e.responseBodyPreview)}</pre></details>`;
-    if(e.responseHeaders)h+=`<details class="log-details"><summary>هدرها</summary><pre dir="ltr">${esc(JSON.stringify(e.responseHeaders,null,2))}</pre></details>`;
-    h+='</div>';return h;
-  }).join('');
-}
-
-function renderGeminiLog(){
-  const c=els.logGemini;
-  if(!state.geminiLog.length){c.innerHTML='<div class="log-empty">هنوز لاگی وجود ندارد</div>';return;}
-  c.innerHTML=state.geminiLog.slice().reverse().map(e=>{
-    const cls=e.success?'log-success':'log-error';
-    let h=`<div class="log-entry ${cls}"><div class="log-header"><span class="log-time">${fmtTime(e.timestamp)}</span><span class="log-status">${e.success?'✅ موفق':'❌ خطا'}</span></div>`;
-    h+=`<div class="log-row"><span class="log-label">مدل</span><span class="log-value" dir="ltr">${esc(e.model)}</span></div>`;
-    if(e.success){
-      if(e.finishReason)h+=`<div class="log-row"><span class="log-label">پایان</span><span class="log-value" dir="ltr">${esc(e.finishReason)}</span></div>`;
-      if(e.usage)h+=`<div class="log-row"><span class="log-label">توکن‌ها</span><span class="log-value">ورودی ${fmt(e.usage.promptTokenCount)} / خروجی ${fmt(e.usage.candidatesTokenCount)} / مجموع ${fmt(e.usage.totalTokenCount)}</span></div>`;
-      if(e.text)h+=`<details class="log-details"><summary>پاسخ</summary><pre dir="ltr">${esc(e.text.substring(0,2000))}</pre></details>`;
-    }else if(e.error){
-      h+=`<div class="log-row"><span class="log-label">منبع</span><span class="log-value">${esc(e.error.source||'?')}</span></div>`;
-      h+=`<div class="log-row"><span class="log-label">کد</span><span class="log-value" dir="ltr">${esc(String(e.error.code))}</span></div>`;
-      h+=`<div class="log-row"><span class="log-label">وضعیت</span><span class="log-value" dir="ltr">${esc(String(e.error.status||'?'))}</span></div>`;
-      h+=`<div class="log-row"><span class="log-label">پیام</span><span class="log-value">${esc(e.error.message)}</span></div>`;
-      const hint=diagnoseError(e.error);
-      if(hint)h+=`<div class="error-hint">${hint}</div>`;
-      if(e.error.details){
-        const d=typeof e.error.details==='string'?e.error.details:JSON.stringify(e.error.details,null,2);
-        h+=`<details class="log-details"><summary>جزئیات</summary><pre dir="ltr">${esc(d)}</pre></details>`;
+  setBusy(true);
+  $('mainStatus').textContent = 'در حال دریافت فهرست رسمی مدل‌ها...';
+  try {
+    let all = [], page = '';
+    do {
+      const base = new URL(getBase() + '/models');
+      base.searchParams.set('pageSize', '100');
+      if (page) base.searchParams.set('pageToken', page);
+      const { u, h } = withKey(base);
+      const { res, raw } = await loggedFetch(u, { method: 'GET', headers: h }, { kind: 'models', model: '-' });
+      let d = {};
+      try { d = JSON.parse(raw); } catch(e) {}
+      if (!res.ok) {
+        const err = d.error || { message: 'HTTP ' + res.status };
+        pushGeminiError({
+          kind: 'models', model: '-',
+          code: err.code || res.status,
+          status: err.status || res.statusText,
+          message: err.message,
+          details: err.details || d
+        });
+        throw Error(err.message || 'HTTP ' + res.status);
       }
+      all.push(...(d.models || []));
+      page = d.nextPageToken || '';
+    } while (page);
+
+    models = all
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .sort((a, b) => modelId(a).localeCompare(modelId(b)));
+
+    $('mainStatus').innerHTML = `<span class="good">اتصال موفق.</span> ${all.length} مدل دریافت شد؛ ${models.length} مدل قابلیت generateContent دارد.`;
+    render();
+  } catch (e) {
+    models = FALLBACK_IDS.map(id => ({
+      name: 'models/' + id,
+      displayName: id,
+      description: 'فهرست API دریافت نشد؛ این مدل جایگزین قابل تست است.',
+      supportedGenerationMethods: ['generateContent'],
+      fallback: true
+    }));
+    $('mainStatus').innerHTML = `<span class="bad">دریافت فهرست API ناموفق:</span> ${esc(e.message)}<br>از فهرست جایگزین استفاده می‌شود؛ تست چت را امتحان کن.`;
+    render();
+  } finally {
+    setBusy(false);
+  }
+}
+
+function render() {
+  const s = $('modelSelect');
+  s.innerHTML = '';
+  models.forEach(m => {
+    const o = document.createElement('option');
+    o.value = modelId(m);
+    o.textContent = (m.displayName || modelId(m)) + (m.fallback ? ' (fallback)' : '');
+    s.appendChild(o);
+  });
+  $('modelTable').innerHTML = models.length
+    ? `<div class="table-wrap"><table>
+        <thead><tr><th>مدل</th><th>شناسه</th><th>حد ورودی</th><th>حد خروجی</th><th>منبع</th></tr></thead>
+        <tbody>${models.map(m => `<tr>
+          <td>${esc(m.displayName || modelId(m))}</td>
+          <td dir="ltr">${esc(modelId(m))}</td>
+          <td>${m.inputTokenLimit ? fmt(m.inputTokenLimit) : 'نامشخص'}</td>
+          <td>${m.outputTokenLimit ? fmt(m.outputTokenLimit) : 'نامشخص'}</td>
+          <td>${m.fallback ? 'فهرست جایگزین' : 'API'}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>`
+    : 'مدلی با قابلیت generateContent پیدا نشد.';
+  showInfo();
+}
+
+function selected() { return $('modelSelect').value; }
+
+function showInfo() {
+  const m = models.find(x => modelId(x) === selected());
+  $('modelInfo').textContent = m
+    ? `${m.description || ''}\nحد ورودی: ${m.inputTokenLimit ? fmt(m.inputTokenLimit) + ' توکن' : 'نامشخص'} | حداکثر خروجی: ${m.outputTokenLimit ? fmt(m.outputTokenLimit) + ' توکن' : 'نامشخص'}\nسهمیه واقعی پروژه در داشبورد Google نمایش داده می‌شود.`
+    : 'مدلی انتخاب نشده.';
+}
+$('modelSelect').addEventListener('change', showInfo);
+
+/* ================= Attachments ================= */
+async function onFilesSelected(ev) {
+  const files = Array.from(ev.target.files || []);
+  ev.target.value = '';
+  for (const f of files) {
+    if (f.size > 5 * 1024 * 1024) {
+      alert(`فایل ${f.name} بزرگ‌تر از ۵ مگابایت است.`);
+      continue;
     }
-    h+='</div>';return h;
+    const isImage = f.type.startsWith('image/');
+    const isText = f.type.startsWith('text/') || /\.(txt|md|csv|log|json|xml|yaml|yml)$/i.test(f.name);
+    const att = {
+      id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6),
+      name: f.name,
+      size: f.size,
+      mime: f.type || 'application/octet-stream',
+      isImage,
+      base64: null,
+      text: null
+    };
+    if (isText && f.size < 200 * 1024) {
+      att.text = await readText(f);
+    } else {
+      att.base64 = await readBase64(f);
+    }
+    pendingAtts.push(att);
+  }
+  renderAtts();
+}
+
+function readBase64(f) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1] || r.result);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(f);
+  });
+}
+function readText(f) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.readAsText(f);
+  });
+}
+function fmtBytes(b) {
+  return b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+}
+
+function renderAtts() {
+  const bar = $('attBar');
+  if (!pendingAtts.length) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+  bar.style.display = 'flex';
+  bar.innerHTML = pendingAtts.map(a => {
+    const inner = (a.isImage && a.base64)
+      ? `<img src="data:${a.mime};base64,${a.base64}" alt="">`
+      : `<div class="att-name">📄 ${esc(a.name)}</div><div class="muted">${fmtBytes(a.size)}</div>`;
+    return `<div class="att-item">${inner}<button class="att-remove" onclick="removeAtt('${a.id}')">×</button></div>`;
   }).join('');
 }
-els.clearLogsBtn.onclick=()=>{if(!confirm('همه لاگ‌ها پاک شوند؟'))return;state.workerLog=[];state.geminiLog=[];renderLogs();toast('لاگ‌ها پاک شد');};
-els.downloadLogsBtn.onclick=()=>{
-  const data={exportedAt:new Date().toISOString(),workerUrl:state.workerUrl,model:state.model,stats:state.stats,workerLog:state.workerLog,geminiLog:state.geminiLog,history:state.history.map(m=>({role:m.role,parts:m.parts.map(p=>p.text?{text:p.text.substring(0,500)}:{inline_data:{mime_type:p.inline_data?.mime_type,data:'(base64)'}})}))};
-  const b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-  const u=URL.createObjectURL(b);const a=document.createElement('a');
-  a.href=u;a.download=`gemini-logs-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`;
-  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);
-  toast('لاگ‌ها دانلود شد');
-};
+function removeAtt(id) {
+  pendingAtts = pendingAtts.filter(a => a.id !== id);
+  renderAtts();
+}
 
-/* ============ Init ============ */
-loadSettings();renderModelSelect();updateStatsUI();renderLogs();
+/* ================= Chat / Generate ================= */
+function buildUserParts(text, atts) {
+  const parts = [];
+  if (text && text.trim()) parts.push({ text });
+  for (const a of atts) {
+    if (a.isImage && a.base64) {
+      parts.push({ inline_data: { mime_type: a.mime, data: a.base64 } });
+    } else if (a.text) {
+      parts.push({ text: `--- فایل: ${a.name} ---\n${a.text}\n--- پایان فایل ---` });
+    } else if (a.base64) {
+      parts.push({ inline_data: { mime_type: a.mime, data: a.base64 } });
+    }
+  }
+  return parts;
+}
+
+async function generate(model, prompt, atts = [], history = []) {
+  const parts = buildUserParts(prompt, atts);
+  const body = {
+    contents: [...history, { role: 'user', parts }],
+    generationConfig: { temperature: 0.4, maxOutputTokens: 2048 }
+  };
+
+  const rawUrl = `${getBase()}/models/${encodeURIComponent(model)}:generateContent`;
+  const { u, h } = withKey(rawUrl, { 'Content-Type': 'application/json' });
+
+  const { res, raw } = await loggedFetch(u, {
+    method: 'POST',
+    headers: h,
+    body: JSON.stringify(body)
+  }, { kind: 'chat', model });
+
+  let d = {};
+  try { d = JSON.parse(raw); } catch(e) {}
+
+  if (!res.ok) {
+    const err = d.error || { message: 'HTTP ' + res.status };
+    pushGeminiError({
+      kind: 'chat', model,
+      code: err.code || res.status,
+      status: err.status || res.statusText,
+      message: err.message,
+      details: err.details || d
+    });
+    throw Object.assign(Error(err.message || 'HTTP ' + res.status), { status: res.status, detail: d });
+  }
+
+  if (!d.candidates || !d.candidates.length) {
+    pushGeminiError({
+      kind: 'chat', model,
+      code: 'NO_CANDIDATES',
+      status: res.status,
+      message: 'پاسخ موفق بود ولی candidates ندارد',
+      details: d
+    });
+    throw Object.assign(Error('پاسخ نامعتبر از Gemini (بدون candidates)'), { status: res.status, detail: d });
+  }
+
+  const cand = d.candidates[0];
+  const text = (cand.content?.parts || []).map(p => p.text || '').join('');
+  const usage = d.usageMetadata || {};
+
+  pushGeminiSuccess({
+    kind: 'chat', model,
+    finishReason: cand.finishReason,
+    usage,
+    text
+  });
+
+  stats.requests++;
+  stats.input += usage.promptTokenCount || 0;
+  stats.output += usage.candidatesTokenCount || 0;
+  stats.total += usage.totalTokenCount || 0;
+  updateStats(model, usage);
+
+  return { text: text || '(پاسخ متنی ندارد)', usage, finishReason: cand.finishReason };
+}
+
+function updateStats(model, u) {
+  $('reqCount').textContent = fmt(stats.requests);
+  $('inTokens').textContent = fmt(stats.input);
+  $('outTokens').textContent = fmt(stats.output);
+  $('totalTokens').textContent = fmt(stats.total);
+  $('lastUsage').textContent = `آخرین مدل: ${model}\nورودی: ${fmt(u.promptTokenCount)} | خروجی: ${fmt(u.candidatesTokenCount)} | مجموع: ${fmt(u.totalTokenCount)} توکن`;
+}
+
+async function testSelected() {
+  if (!selected()) return $('mainStatus').textContent = 'ابتدا یک مدل انتخاب کن.';
+  if (!key() && !$('workerUrl').value.trim()) return $('mainStatus').textContent = 'کلید یا آدرس Worker را وارد کن.';
+  setBusy(true);
+  try {
+    const x = await generate(selected(), 'فقط در یک جمله کوتاه به فارسی بگو اتصال API موفق است.', []);
+    $('mainStatus').innerHTML = `<span class="good">تست موفق:</span> ${esc(selected())}\n${esc(x.text)}`;
+  } catch (e) {
+    $('mainStatus').innerHTML = `<span class="bad">تست ناموفق (${e.status || 'Network'}):</span> ${esc(e.message)}\n${esc(JSON.stringify(e.detail || {}))}`;
+  } finally {
+    setBusy(false);
+  }
+}
+
+function addUserMsg(prompt, atts) {
+  const c = $('chat');
+  if (c.firstElementChild && c.firstElementChild.classList.contains('muted')) c.innerHTML = '';
+  const d = document.createElement('div');
+  d.className = 'msg user';
+  let html = '';
+  for (const a of atts) {
+    if (a.isImage && a.base64) {
+      html += `<img class="msg-img" src="data:${a.mime};base64,${a.base64}" alt="">`;
+    } else {
+      html += `<div class="msg-file">📄 ${esc(a.name)} (${fmtBytes(a.size)})</div>`;
+    }
+  }
+  if (prompt) html += esc(prompt);
+  const copyVal = [prompt || '', ...atts.map(a => `[فایل: ${a.name}]`)].join('\n').trim();
+  html += `<div class="msg-actions">
+    <button onclick="copyText(${JSON.stringify(copyVal)})">کپی</button>
+    <button onclick="downloadText(${JSON.stringify(copyVal)}, 'user-message.txt')">دانلود</button>
+  </div>`;
+  d.innerHTML = html;
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
+}
+
+function addBotMsg(text, usage) {
+  const c = $('chat');
+  const d = document.createElement('div');
+  d.className = 'msg bot';
+  const safe = esc(text);
+  const usageHtml = usage
+    ? `<div class="msg-meta">ورودی: ${fmt(usage.promptTokenCount)} | خروجی: ${fmt(usage.candidatesTokenCount)} | مجموع: ${fmt(usage.totalTokenCount)} توکن</div>`
+    : '';
+  d.innerHTML = `${safe}${usageHtml}
+    <div class="msg-actions">
+      <button onclick="copyText(${JSON.stringify(text)})">کپی</button>
+      <button onclick="downloadText(${JSON.stringify(text)}, 'gemini-response.txt')">دانلود</button>
+    </div>`;
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
+}
+
+function addErrMsg(e) {
+  const c = $('chat');
+  const d = document.createElement('div');
+  d.className = 'msg err';
+  const src = e.source === 'worker' ? 'لایه Worker' : 'لایه Gemini';
+  d.textContent = `خطا (${src}) ${e.status || ''}: ${e.message}`;
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
+}
+
+async function sendChat() {
+  const p = $('prompt').value.trim();
+  const atts = pendingAtts.slice();
+  if (!selected()) return alert('ابتدا مدل را انتخاب کن.');
+  if (!p && !atts.length) return;
+  if (!key() && !$('workerUrl').value.trim()) return alert('کلید یا آدرس Worker را وارد کن.');
+
+  $('prompt').value = '';
+  pendingAtts = [];
+  renderAtts();
+
+  addUserMsg(p, atts);
+  setBusy(true);
+  try {
+    const x = await generate(selected(), p, atts);
+    addBotMsg(x.text, x.usage);
+  } catch (e) {
+    addErrMsg(e);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function resetStats() {
+  stats = { requests: 0, input: 0, output: 0, total: 0 };
+  ['reqCount', 'inTokens', 'outTokens', 'totalTokens'].forEach(id => $(id).textContent = '0');
+  $('lastUsage').textContent = 'آمار محلی پاک شد.';
+}
+
+$('prompt').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
+});
+
+renderLogs();
 </script>
 </body>
 </html>
